@@ -12,59 +12,61 @@ permissions:
 jobs:
   unittest:
     # only run on pull request
-    if: ${{ github.event.issue.pull_request && startsWith(github.event.comment.body, '/run-unittest') && github.event.comment.author_association == 'COLLABORATOR' }}
-    runs-on: self-hosted
+    if: ${{ github.event.issue.pull_request && 
+      startsWith(github.event.comment.body, '/run-unittest') && 
+      github.event.comment.author_association == 'COLLABORATOR' }}
+    runs-on: puzl-ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
-      with:
-        path: trinity-${{ github.run_id }}
-        ref: refs/pull/${{ github.event.issue.number }}/head
+      - uses: actions/checkout@v4
+        with:
+          path: trinity-${{ github.run_id }}
+          ref: refs/pull/${{ github.event.issue.number }}/head
 
-    - name: Setup docker compose
-      working-directory: trinity-${{ github.run_id }}/.github/workflows/docker
-      run: |
-        docker compose up -d
-        sleep 15s
+      - name: Setup docker compose
+        working-directory: trinity-${{ github.run_id }}/.github/workflows/docker
+        run: |
+          docker compose up -d
+          sleep 15s
 
-    - name: Check ray status
-      working-directory: trinity-${{ github.run_id }}/.github/workflows/docker
-      run: |
-        docker compose exec trinity-node-1 ray status
-        docker compose exec trinity-node-2 ray status
+      - name: Check ray status
+        working-directory: trinity-${{ github.run_id }}/.github/workflows/docker
+        run: |
+          docker compose exec trinity-node-1 ray status
+          docker compose exec trinity-node-2 ray status
 
-    - name: Run unittest
-      working-directory: trinity-${{ github.run_id }}/.github/workflows/docker
-      run: |
-        docker compose exec trinity-node-1 pytest tests -v -s --ignore=tests/data --ctrf report.json
+      - name: Run unittest
+        working-directory: trinity-${{ github.run_id }}/.github/workflows/docker
+        run: |
+          docker compose exec trinity-node-1 pytest tests -v -s --ignore=tests/data --ctrf report.json
 
-    - name: Upload test results
-      uses: actions/upload-artifact@v4
-      with:
-        name: pytest-results
-        path: trinity-${{ github.run_id }}/report.json
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-results
+          path: trinity-${{ github.run_id }}/report.json
 
-    - name: Publish Test Report
-      uses: ctrf-io/github-test-reporter@v1
-      with:
-        report-path: trinity-${{ github.run_id }}/report.json
-        summary: true
-        pull-request: false
-        issue: ${{ github.event.issue.number }}
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      if: always()
+      - name: Publish Test Report
+        uses: ctrf-io/github-test-reporter@v1
+        with:
+          report-path: trinity-${{ github.run_id }}/report.json
+          summary: true
+          pull-request: false
+          issue: ${{ github.event.issue.number }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        if: always()
 
-    - name: Remove docker compose
-      working-directory: trinity-${{ github.run_id }}/.github/workflows/docker
-      if: always()
-      run: |
-        docker compose down --remove-orphans
+      - name: Remove docker compose
+        working-directory: trinity-${{ github.run_id }}/.github/workflows/docker
+        if: always()
+        run: |
+          docker compose down --remove-orphans
 
-    - name: Cleanup workspace
-      if: always()
-      run: |
-        rm -rf trinity-${{ github.run_id }} 2>/dev/null
-      continue-on-error: true
+      - name: Cleanup workspace
+        if: always()
+        run: |
+          rm -rf trinity-${{ github.run_id }} 2>/dev/null
+        continue-on-error: true
 
 # TODO: run data tests after the dependency conflict is resolved
